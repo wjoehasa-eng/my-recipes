@@ -15,6 +15,7 @@ const state = {
   list: store.load(),
   query: '',
   category: '전체',
+  channel: '전체',
   tags: [],
   sort: 'new',
   screen: { name: 'feed' },
@@ -62,6 +63,7 @@ function filtered() {
   const q = state.query.trim().toLowerCase();
   let list = store.visible(state.list);
   if (state.category !== '전체') list = list.filter((r) => r.category === state.category);
+  if (state.channel !== '전체') list = list.filter((r) => (r.channel || '').trim() === state.channel);
   if (state.tags.length) {
     list = list.filter((r) => state.tags.every((t) => (r.tags || []).indexOf(t) >= 0));
   }
@@ -87,6 +89,17 @@ function filtered() {
   return sorted;
 }
 
+function usedChannels() {
+  const count = new Map();
+  for (const r of store.visible(state.list)) {
+    const ch = String(r.channel || '').trim();
+    if (ch) count.set(ch, (count.get(ch) || 0) + 1);
+  }
+  return Array.from(count.entries())
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map((x) => ({ name: x[0], count: x[1] }));
+}
+
 function usedTags() {
   const count = new Map();
   for (const r of store.visible(state.list)) {
@@ -99,6 +112,7 @@ function usedTags() {
 
 function renderFeed() {
   const all = store.visible(state.list);
+  const channels = usedChannels();
   const tags = usedTags();
   viewEl.innerHTML = `
     <div class="toolbar">
@@ -112,6 +126,14 @@ function renderFeed() {
           <button class="chip" type="button" data-action="pick-cat" data-cat="${esc(c)}"
             aria-pressed="${state.category === c}">${esc(c)}</button>`).join('')}
       </div>
+      ${channels.length ? `
+      <div class="chiprow chiprow--channel" role="group" aria-label="인물별 분류">
+        <button class="chip chip--channel" type="button" data-action="pick-channel" data-channel="전체"
+          aria-pressed="${state.channel === '전체'}">👨‍🍳 전체 인물</button>
+        ${channels.map((ch) => `
+          <button class="chip chip--channel" type="button" data-action="pick-channel" data-channel="${esc(ch.name)}"
+            aria-pressed="${state.channel === ch.name}">${esc(ch.name)} <span class="chip__cnt">${ch.count}</span></button>`).join('')}
+      </div>` : ''}
       ${tags.length ? `
       <div class="tagline" role="group" aria-label="상황 태그">
         ${tags.map((t) => `
@@ -841,13 +863,20 @@ document.addEventListener('click', async (e) => {
       document.getElementById('q') && document.getElementById('q').focus();
       break;
     case 'reset-filter':
-      state.query = ''; state.category = '전체'; state.tags = []; state.sort = 'new';
+      state.query = ''; state.category = '전체'; state.channel = '전체'; state.tags = []; state.sort = 'new';
       renderFeed();
       break;
     case 'pick-cat':
       state.category = el.dataset.cat;
       viewEl.querySelectorAll('[data-action="pick-cat"]').forEach((b) => {
         b.setAttribute('aria-pressed', String(b.dataset.cat === state.category));
+      });
+      renderList();
+      break;
+    case 'pick-channel':
+      state.channel = el.dataset.channel;
+      viewEl.querySelectorAll('[data-action="pick-channel"]').forEach((b) => {
+        b.setAttribute('aria-pressed', String(b.dataset.channel === state.channel));
       });
       renderList();
       break;

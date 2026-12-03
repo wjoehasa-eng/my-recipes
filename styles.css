@@ -115,6 +115,8 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   box-shadow: inset 0 0 0 1px var(--line);
 }
 .chip[aria-pressed="true"] { background: var(--ink); color: #fff; box-shadow: none; }
+.chip--channel[aria-pressed="true"] { background: #FFF0E8; color: #D94E14; box-shadow: inset 0 0 0 1px #FFCBB3; }
+.chip__cnt { opacity: .65; font-size: 12px; margin-left: 2px; }
 .chip--tag[aria-pressed="true"] { background: var(--blue-soft); color: #1B64DA; box-shadow: inset 0 0 0 1px #BFD8FF; }
 .chip:active { transform: scale(.97); }
 

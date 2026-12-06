@@ -1068,6 +1068,8 @@ async function autoSyncSheet(reason) {
   if (!state.sheetUrl || autoSyncing || document.hidden) return false;
   if (document.querySelector('#overlayRoot .scrim')) return false;   // 편집·설정 창을 쓰는 중에는 건드리지 않는다
   if (state.screen.name === 'editor') return false;
+  const ae = document.activeElement;
+  if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return false;   // 입력 중에는 화면을 다시 그리지 않는다
   if (Date.now() - lastAutoSyncAt < AUTO_SYNC_MIN_GAP) return false;
   autoSyncing = true;
   lastAutoSyncAt = Date.now();

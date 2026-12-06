@@ -20,6 +20,17 @@ export function uid(prefix = 'r') {
   return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 }
 
+/** '2026-12-06T11:00:00' 과 '2026-12-06 11:00' 을 같은 기준(밀리초)으로 비교한다.
+ *  문자열로만 비교하면 'T'(84)와 ' '(32) 때문에 시트에 새로 들어온 레시피가 밀릴 수 있다. */
+export function tsVal(v) {
+  if (!v) return 0;
+  if (v instanceof Date) return v.getTime();
+  const s = String(v).trim();
+  if (!s) return 0;
+  const d = new Date(s.replace(' ', 'T'));
+  return isNaN(d.getTime()) ? 0 : d.getTime();
+}
+
 export function nowIso() {
   const d = new Date();
   const p = (n) => String(n).padStart(2, '0');
@@ -96,7 +107,7 @@ export function load() {
     const clean = normalize(r);
     if (clean) out.push(clean);
   }
-  out.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
+  out.sort((a, b) => (tsVal(a.createdAt) < tsVal(b.createdAt) ? 1 : tsVal(a.createdAt) > tsVal(b.createdAt) ? -1 : 0));
   return out;
 }
 
@@ -123,7 +134,7 @@ export function upsert(list, recipe) {
   } else {
     out.unshift(clean);
   }
-  out.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
+  out.sort((a, b) => (tsVal(a.createdAt) < tsVal(b.createdAt) ? 1 : tsVal(a.createdAt) > tsVal(b.createdAt) ? -1 : 0));
   return out;
 }
 
@@ -154,13 +165,13 @@ export function merge(local, remote) {
     if (!mine) {
       map.set(clean.id, clean);
       if (!clean.deleted) added += 1;
-    } else if ((clean.updatedAt || '') > (mine.updatedAt || '')) {
+    } else if (tsVal(clean.updatedAt) > tsVal(mine.updatedAt)) {
       map.set(clean.id, { ...mine, ...clean });
       updated += 1;
     }
   }
   const out = Array.from(map.values());
-  out.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
+  out.sort((a, b) => (tsVal(a.createdAt) < tsVal(b.createdAt) ? 1 : tsVal(a.createdAt) > tsVal(b.createdAt) ? -1 : 0));
   return { list: out, added, updated };
 }
 

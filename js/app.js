@@ -1055,6 +1055,41 @@ jsonInput.addEventListener('change', () => {
   reader.readAsText(f);
 });
 
+/* ── 자동 동기화 ─────────────────────────────────────
+   앱을 열어 둔 채로 피클·다른 폰이 시트에 넣은 레시피가 보이지 않던 문제를 고친다.
+   화면으로 돌아올 때(visibilitychange·focus)와 5분마다 조용히 시트를 확인한다. */
+
+const AUTO_SYNC_EVERY = 5 * 60 * 1000;   // 앱을 계속 보고 있을 때 확인 간격
+const AUTO_SYNC_MIN_GAP = 20 * 1000;     // 화면 복귀가 잦아도 20초에 한 번만
+let lastAutoSyncAt = 0;
+let autoSyncing = false;
+
+async function autoSyncSheet(reason) {
+  if (!state.sheetUrl || autoSyncing || document.hidden) return false;
+  if (document.querySelector('#overlayRoot .scrim')) return false;   // 편집·설정 창을 쓰는 중에는 건드리지 않는다
+  if (state.screen.name === 'editor') return false;
+  if (Date.now() - lastAutoSyncAt < AUTO_SYNC_MIN_GAP) return false;
+  autoSyncing = true;
+  lastAutoSyncAt = Date.now();
+  const before = state.list.length;
+  try {
+    const ok = await connectSheet(state.sheetUrl, { silent: true });
+    if (ok) {
+      const added = state.list.filter((r) => !r.deleted).length - before;
+      if (added > 0) toast(`시트에서 레시피 ${added}개를 새로 담았어요`, 2600);
+    }
+  } finally {
+    autoSyncing = false;
+  }
+  return true;
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') autoSyncSheet('visible');
+});
+window.addEventListener('focus', () => autoSyncSheet('focus'));
+setInterval(() => { if (!document.hidden) autoSyncSheet('timer'); }, AUTO_SYNC_EVERY);
+
 /* ── 시작 ──────────────────────────────────────────── */
 
 (function boot() {
@@ -1065,6 +1100,7 @@ jsonInput.addEventListener('change', () => {
   render();
 
   if (state.sheetUrl) {
+    lastAutoSyncAt = Date.now();
     connectSheet(state.sheetUrl, { silent: true });
   }
 
